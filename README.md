@@ -171,6 +171,10 @@ web/src/api/                typed client over HTTP or the engine
 web/src/views/              screens
 ```
 
+## Guild Expeditions
+
+[`expeditions/`](expeditions/README.md) is a separate system: rare guild expeditions with limited party slots that thousands of adventurers compete for. It has a virtual queue in Redis and a saga over Kafka with a transactional outbox. The saga covers role holds that expire, a ready check with compensation when someone fails it, a run through a deliberately unreliable dungeon simulator behind Resilience4j, and issuance of certificates and loot. Keycloak and a Spring Cloud Gateway sit in front, and a request can be traced across the services in Grafana. A k6 test of 10,000 adventurers opening the queue at once is written but hasn't been run yet. Design: [expeditions/docs/design.md](expeditions/docs/design.md).
+
 ## Limits
 
 - The browser build is a TypeScript port of the API, not the Java code. The contract scenario keeps them aligned on what it covers; behavior outside it could drift. Its data lives in one browser, and its password hashing only avoids storing plain text.
