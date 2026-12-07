@@ -7,3 +7,4 @@ web/dist/
 .vscode/
 expeditions/**/target/
 expeditions/load/results/summary.json
+todo.txt

@@ -148,6 +148,16 @@ The claim to test is that the queue protects everything behind it. 10,000 people
 
 All of this runs on one machine, k6 included, so the numbers describe that machine, not a cluster. They should be read as "where it bends", not "what it would do in production". Thresholds: join p95 < 1 s and p99 < 2.5 s, poll p95 < 500 ms, under 1% failures.
 
+## Open questions
+
+Decisions left open on purpose. Each one is documented where the behavior lives, and they're collected here so they aren't lost.
+
+- **Priority after an aborted run.** When a run fails as `UNAVAILABLE`, the members lose their places and line up again at the back. They did nothing wrong, so they might deserve a place near the front, perhaps through a ticket score below the current head. That would need a way for queue to learn who was released (`party.released` already carries the ids).
+- **Lapsed admissions.** An adventurer admitted but not holding a role within 2 minutes is dropped. Putting them back near the front once would be friendlier, but it would let people sit on admissions while others wait.
+- **Paying loot into the ledger.** `certificate.issued` is published for this, but nothing consumes it. A consumer would need to map a Keycloak user to a ledger account and team, and post through `LedgerService.post` idempotently (keyed by certificate id).
+- **Inbox retention.** Inbox rows are kept forever. They can be removed once they're older than any redelivery Kafka could still make (the topics' retention), with a cleanup job like the outbox's.
+- **Per-expedition write throughput.** Reservation serializes every change to an expedition on one row lock. The load test is meant to show where that bends. If it bends too early, the fix is to admit more slowly, not to drop the lock.
+
 ## Event contracts
 
 All events share an envelope: `{ id, type, aggregateId, occurredAt, payload }`, JSON, Kafka key = expedition id (so one expedition's events stay in order on one partition).

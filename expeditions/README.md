@@ -124,6 +124,17 @@ cd expeditions && ./mvnw verify
 
 The Testcontainers tests are skipped without Docker and run in CI.
 
+## Limits
+
+- The load test hasn't been run, so there are no numbers yet for how the queue and reservation behave under a rush (see [Results](#results)).
+- Everything runs on one machine in compose: one Kafka broker with replication factor 1, one PostgreSQL server holding every service's database, and one instance of each service. Nothing here measures failover.
+- SSE connections live on one issuance instance. With several instances, a client only gets pushes from the one it's connected to and has to catch up with `GET /api/notifications?after=`.
+- The outbox drops published rows after a day, but the inbox (event ids already handled) is never cleaned up and grows with traffic.
+- An admission that lapses is lost, and members of a run called off as `UNAVAILABLE` line up again with no priority. See [open questions](docs/design.md#open-questions).
+- `certificate.issued` isn't consumed by anything yet. Loot shares aren't paid into a team's ledger, and the two systems share only `shared/catalog.json`.
+- There is no web client. Everything is used through HTTP, the demo script or Kafka UI.
+- The Keycloak realm, its passwords and the admission signing key are local defaults. The load-test seed switches the realm to a cheap password hash, which is acceptable only for a throwaway realm.
+
 ## Structure
 
 ```text
