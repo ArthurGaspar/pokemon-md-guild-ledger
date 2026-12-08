@@ -9,6 +9,7 @@
 | Web | `cd web && npm test` | Node 22 |
 | One web file | `cd web && npx vitest run src/engine/payout.test.ts` | |
 | Web type check | `cd web && npm run build` (runs `tsc --noEmit` first) | |
+| Mobile | `cd mobile && npm test`, `npm run typecheck` | Node 22 |
 | Expeditions, everything | `cd expeditions && ./mvnw verify` | Java 21. Docker for `PostgresReservationTest` and `QueueRedisTest` |
 | One service | `cd expeditions && ./mvnw -pl queue-service -am verify` | `-am` also builds `platform` |
 | Load test | see [expeditions/README.md](../expeditions/README.md#load-test) | Full stack + k6 |
@@ -22,6 +23,8 @@ Testcontainers suites use `@Testcontainers(disabledWithoutDocker = true)`: they 
 **Contract scenario.** The main protection for the ledger. One JSON story run against the API on H2, the API on PostgreSQL, and the TypeScript engine. See [contract.md](contract.md).
 
 **Property tests.** The reward split (`PayoutTest`, `payout.test.ts`) and the loot split (`LootSplitTest`) run thousands of random inputs and check that nothing is created or lost and that the shares are as even as the rules say. Keep the Java and TypeScript payout tests checking the same invariants.
+
+**Optimistic updates.** `mobile/src/store/__tests__/optimistic.test.ts` drives the real engine through the real store. It records every value a cached field takes and checks the whole sequence: the optimistic value, the rollback, then the refetched truth after a racing teammate made the server refuse (see [mobile.md](mobile.md)).
 
 **Concurrency races.** `ConcurrentPayoutTest` (eight payouts against a treasury that covers three) and `ConcurrentHoldTest` (40 adventurers, 6 slots) fire real threads at real transactions and check that the right number of them win. If you touch locking, run these on PostgreSQL too: H2's locking differs.
 

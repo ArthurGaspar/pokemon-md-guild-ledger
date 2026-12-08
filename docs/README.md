@@ -6,6 +6,7 @@ Reference for people (and agents) changing the code. The root [README](../README
 |---|---|
 | [architecture.md](architecture.md) | You need the big picture: the three parts, what they share, how they are built and deployed |
 | [ledger-api.md](ledger-api.md) | You are changing `api/`: packages, errors, authorization, the ledger, persistence, time |
+| [mobile.md](mobile.md) | You are changing `mobile/`: how it shares the engine, the store, optimistic updates and rollback, the race switch, building the APK |
 | [contract.md](contract.md) | You are changing any ledger rule, route or response (the API and the browser engine must stay in step) |
 | [expeditions.md](expeditions.md) | You are changing `expeditions/`: the platform library, outbox and inbox, events, security modes, adding a service |
 | [testing.md](testing.md) | You want to run, write or debug tests |

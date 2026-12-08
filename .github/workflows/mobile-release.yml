@@ -1,0 +1,61 @@
+name: Mobile APK
+
+# Pushing a tag like mobile-v0.1.0 builds a release APK and attaches it to a GitHub Release of that tag.
+# Running it by hand builds the APK and keeps it as a workflow artifact only.
+on:
+  push:
+    tags: ["mobile-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install and test
+        working-directory: mobile
+        run: |
+          npm ci
+          npm test
+
+      # android/ is generated from app.json (Continuous Native Generation) and is not committed. The runner image
+      # already has the Android SDK and NDK. The release build type is signed with the debug keystore, which is
+      # enough to sideload; it is not a Play Store build.
+      - name: Build release APK
+        working-directory: mobile
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/guild-ledger-${GITHUB_REF_NAME//\//-}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guild-ledger-apk
+          path: guild-ledger-*.apk
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/mobile-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: guild-ledger-*.apk
+          name: Guild Ledger mobile ${{ github.ref_name }}
+          body: |
+            Android APK of the Guild Ledger app (`mobile/`). It runs the demo team on the phone with no server needed,
+            or connects to the Spring API from Settings.
+
+            Signed with a debug key: allow installs from unknown sources to sideload it.

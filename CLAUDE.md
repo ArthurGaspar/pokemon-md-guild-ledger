@@ -4,14 +4,15 @@ Guidance for working in this repository. Deeper reference lives in [`docs/`](doc
 
 ## What this is
 
-Three things in one repo, sharing only `shared/`:
+Four things in one repo. They share `shared/`, and `mobile/` also reuses code from `web/src`:
 
 | Path | What | Stack |
 |---|---|---|
 | `api/` | Guild Ledger API: teams, roster, job board, storage, double-entry ledger | Spring Boot 4.1, Java 21, JPA, Flyway, PostgreSQL (H2 locally/tests), HS256 JWT |
 | `web/` | React client. Default build runs an **in-browser port of the API** (`web/src/engine/`); `--mode api` talks HTTP to `api/` | React 19, Vite, TypeScript, Vitest |
+| `mobile/` | Expo app (team screens). Runs `web/src/engine` on the device by default, or HTTP to `api/`. Redux Toolkit + RTK Query with optimistic updates and rollback, Reanimated, Gesture Handler | Expo SDK 58, React Native, TypeScript, Jest |
 | `expeditions/` | Separate microservice system: Redis queue, reservation saga over Kafka with transactional outbox, flaky simulator behind Resilience4j, Keycloak, gateway, OTel | Maven multi-module, Spring Boot 4.1 (gateway on 4.0) |
-| `shared/` | `catalog.json` (game data read by api, web and catalog-service) and `contract/scenario.json` | JSON |
+| `shared/` | `catalog.json` (game data read by api, web, mobile and catalog-service) and `contract/scenario.json` | JSON |
 
 ## Commands
 
@@ -29,6 +30,13 @@ cd web && npm run build             # tsc --noEmit + vite build (this is the typ
 cd web && npm run dev               # browser-only build
 cd web && npm run dev:api           # against the API on :8080
 
+# Mobile (Node 22). Add dependencies with `npx expo install`, not npm install, so versions match the SDK
+cd mobile && npm ci
+cd mobile && npm test               # jest
+cd mobile && npm run typecheck
+cd mobile && npx expo start         # dev server; w opens the web build
+cd mobile && npx expo export --platform android   # bundle check without the Android SDK
+
 # Expeditions
 cd expeditions && ./mvnw verify                                   # all modules
 cd expeditions && ./mvnw -pl reservation-service -am verify       # one service (+ platform)
@@ -43,13 +51,16 @@ Testcontainers tests (`PostgresContractTest`, `PostgresReservationTest`, `QueueR
 ## Rules that are easy to break
 
 - **A ledger rule lives in two implementations.** The Java API and `web/src/engine/engine.ts` must answer identically (status, error `code`, response shape). Any behavior change touches both plus `shared/contract/scenario.json`, which runs against H2, PostgreSQL and the TS engine. See [docs/contract.md](docs/contract.md).
-- **`shared/catalog.json` has three consumers** (api, web, catalog-service). Changing a code or field name breaks all three builds.
+- **`mobile/` imports `web/src/engine`, `web/src/api/{types,catalog}.ts` and `shared/` directly** (Metro and Jest are configured for it; there is no copy). Changes there can break the app, so run its checks too.
+- **Mobile writes that move value are optimistic.** Each one patches every cached view it affects in `onQueryStarted` through `optimistic()` in `mobile/src/store/api.ts`, undoes all of them on any error, and invalidates its tags either way. Recipes in `optimistic.ts` predict only what the request determines. See [docs/mobile.md](docs/mobile.md).
+- **`shared/catalog.json` has four consumers** (api, web, mobile, catalog-service). Changing a code or field name breaks all of their builds.
 - **Errors are RFC 7807 problem details with a stable `code`** (`area.kebab-case`, e.g. `ledger.insufficient-funds`). Throw `ApiException` with the right factory; never return ad-hoc error bodies. Codes are contract: don't rename them.
 - **Non-members get 404, not 403**, for team resources (`TeamAccess.member`/`atLeast`). Keep it that way.
 - **Ledger writes go through `LedgerService.post`**, which requires an existing transaction (`Propagation.MANDATORY`), locks the team row, and rejects legs that don't net to zero per asset. Only `world` may go negative. Entries are append-only.
 - **Flyway migrations are append-only.** Add `V<n+1>__name.sql`; never edit an applied one. `ddl-auto: validate`, so entities must match the schema. SQL must run on both H2 (PostgreSQL mode) and PostgreSQL.
 - **Time comes from an injected `Clock`** (tests use `MutableClock`; the TS engine uses `engine.now`). Don't call `Instant.now()` directly in services.
 - **Expeditions events:** state change + `Outbox.append` in one transaction (it throws otherwise). Consumers must be idempotent: call `Inbox.firstDelivery` first in the handler's transaction, or guard on state/version. Kafka key is always the expedition id. New event types go in `platform/.../events/Events.java` **and** the event table in `expeditions/docs/design.md`.
+- **`mobile/android` and `mobile/ios` are generated** by `expo prebuild` and gitignored. Configure native behavior in `mobile/app.json`.
 - **The gateway is not a child of the expeditions parent pom** (different Boot line for Spring Cloud). Don't make it depend on `platform`.
 - Secrets in config files are local defaults (`*-change-me-*`), overridden by env vars. Don't add real ones.
 
