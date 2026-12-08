@@ -64,6 +64,25 @@ jobs:
         with:
           path: web/dist
 
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      # The app bundles web/src/engine and shared/, so this job also fails when a change there breaks the phone.
+      # Exporting the Android bundle compiles it to Hermes bytecode without needing the Android SDK.
+      - name: Typecheck, test and bundle the app
+        working-directory: mobile
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npx expo export --platform android --output-dir /tmp/mobile-bundle
+
   images:
     runs-on: ubuntu-latest
     steps:

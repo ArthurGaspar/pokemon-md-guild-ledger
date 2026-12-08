@@ -54,4 +54,6 @@ A rule changed on one side only shows up as a red contract test on the other. Th
 
 The scenario only covers what it exercises. Behavior outside it can drift between the two implementations, so a new rule without scenario steps is unprotected. Response fields that no step asserts can also differ. When the UI starts relying on a field, add an assertion for it.
 
-The engine's persisted state has a version key (`guild-ledger.browser-state.v2` in `api/client.ts`). If you change the shape of `State` in a way old saved data can't satisfy, bump the key so existing browsers reseed instead of crashing.
+The engine also runs in the mobile app (see [mobile.md](mobile.md)), so an engine change ships to phones too.
+
+The engine's persisted state has a version key: `guild-ledger.browser-state.v2` in `web/src/api/client.ts`, and `guild-ledger.engine.v1` in `mobile/src/store/runtime.ts`. If you change the shape of `State` in a way old saved data can't satisfy, bump both keys so existing browsers and phones reseed instead of crashing.

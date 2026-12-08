@@ -2,9 +2,9 @@
 
 A manager for a Mystery Dungeon–style exploration team: the roster of recruited Pokémon, the job board, the shared storage and treasury, and a ledger that accounts for every Poké and item the team moves. As in the games, the explorers are Pokémon too: every account picks a species when it registers.
 
-Spring Boot API (Java 21, Spring Security with JWT, JPA/Hibernate, Flyway, PostgreSQL) and a React client. The GitHub Pages build runs without a server: it swaps HTTP for an in-browser port of the API that passes the same contract scenario.
+Spring Boot API (Java 21, Spring Security with JWT, JPA/Hibernate, Flyway, PostgreSQL), a React client and a React Native app. The GitHub Pages build runs without a server: it swaps HTTP for an in-browser port of the API that passes the same contract scenario. The mobile app runs that same port on the phone.
 
-[Open the browser build](https://arthurgaspar.github.io/pokemon-md-guild-ledger/) · [API endpoints](#api) · [Rules](#rules)
+[Open the browser build](https://arthurgaspar.github.io/pokemon-md-guild-ledger/) · [Mobile app](#mobile-app) · [API endpoints](#api) · [Rules](#rules)
 
 ![Base: parties in the field, jobs on the board, rank progress and the team logbook](docs/base.png)
 
@@ -42,6 +42,23 @@ The browser build starts with **Team Lanterna**: 46 days of history, 12 recruits
 Registering means choosing your Pokémon from the Mystery Dungeon starters, or any species in the catalog. You can change it later from the account menu. The member's Pokémon appears wherever that person does: mission leaders, payout shares, wallets, recruiters.
 
 ![Reporting a mission: items used, what goes back to storage, and each member's share](docs/report.png)
+
+## Mobile app
+
+<img src="docs/mobile.gif" alt="Signing in as Mira, swiping a planned job to send the party into the dungeon, giving Poké to the treasury, then a discard refused by a racing teammate and rolled back" width="300" align="right">
+
+[`mobile/`](mobile/) is an Expo app (React Native, TypeScript) for the team screens: **Base**, **Job Board**, **Storage** and **Ledger**. The APK is attached to the [GitHub Releases](https://github.com/ArthurGaspar/pokemon-md-guild-ledger/releases) tagged `mobile-v*`.
+
+It runs Team Lanterna's demo on the phone, using the same engine as the browser build, so it needs no server. Pick an explorer to sign in. **Settings** can switch it to the Spring API instead.
+
+- **Job Board.** Swipe a notice right to move it forward and left to go back: plan it, depart, report a success, or take it down or report a failure. When a party departs, it walks single file into the dungeon.
+- **Poké and items move at once.** Giving to the treasury, cashing out, paying a member, storing or discarding an item, departing and reporting all update the screen before the server answers. Treasury, wallets and item counts roll like an odometer.
+- **Refusals roll back.** If the server refuses a move (`409` for a state conflict, `422` for insufficient funds or stock), the counters roll back, the job notice shakes, a departing party turns around, and a toast shows the error code. The screen then refetches what actually happened.
+- **Conflict lab.** On a phone nobody else touches the data, so Settings has a simulated round-trip time and a **Race a teammate** switch. With the switch on, a teammate (or you on another device) gets to the same items or Poké, or takes the job down, while your move is in flight. The engine then refuses your move with its usual codes.
+
+Redux Toolkit and RTK Query hold the state, and Reanimated with Gesture Handler draws the animations. How it is built: [docs/mobile.md](docs/mobile.md).
+
+<br clear="right">
 
 ## Rules
 
@@ -119,11 +136,27 @@ Against PostgreSQL, set `GUILD_DB_URL`, `GUILD_DB_USER` and `GUILD_DB_PASSWORD` 
 docker compose up --build    # web :5173, API :8080, PostgreSQL in a volume
 ```
 
+### Mobile app
+
+Node 22. The app runs the demo on the device, so no server is needed:
+
+```bash
+cd mobile
+npm ci
+npx expo start               # scan with Expo Go, or press a (Android emulator) / w (browser)
+npx expo run:android         # native build on a device or emulator (Android SDK + NDK)
+```
+
+To use the API instead, start it as above, then in the app choose **Spring API** on the sign-in screen. From the Android emulator, the host is `http://10.0.2.2:8080`.
+
+Pushing a tag such as `mobile-v0.1.0` makes `.github/workflows/mobile-release.yml` build a release APK and attach it to a GitHub Release for that tag.
+
 ## Tests
 
 ```bash
 cd api && ./mvnw verify      # JUnit: contract scenario, payout, leveling, security, concurrency
 cd web && npm test           # Vitest: the same contract scenario, payout, demo seed
+cd mobile && npm test        # Jest: optimistic moves and rollbacks against the real engine
 ```
 
 `shared/contract/scenario.json` is a 76-step story: registering as a Pokémon, changing species, founding a team, invitations, permission failures, recruiting, stocking storage, rank-locked jobs, an over-capacity bag, a successful rescue with exact payouts and level-ups, a failed mission that loses its bag, treasury movements, a member leaving and a leadership handover, ending with a reconciled ledger. It runs against:
@@ -169,6 +202,9 @@ api/src/main/resources/db/  Flyway migration
 web/src/engine/             in-browser port of the API, demo seed
 web/src/api/                typed client over HTTP or the engine
 web/src/views/              screens
+mobile/src/app/             app screens (Expo Router)
+mobile/src/store/           Redux Toolkit + RTK Query, optimistic recipes, transports, the race switch
+mobile/src/ui/              odometer counters, swipe cards, departure scene
 ```
 
 ## Guild Expeditions
@@ -178,6 +214,7 @@ web/src/views/              screens
 ## Limits
 
 - The browser build is a TypeScript port of the API, not the Java code. The contract scenario keeps them aligned on what it covers; behavior outside it could drift. Its data lives in one browser, and its password hashing only avoids storing plain text.
+- The mobile app covers the base, the job board, storage and the ledger. Recruiting, members, invitations and the reward policy are only in the web client. Its APK is signed with a debug key, for sideloading.
 - Tokens can't be revoked before they expire, and there are no refresh tokens.
 - Rank thresholds, rewards, exp per difficulty, bag sizes, item values and dungeon floor counts were set for this tool. They follow the games' structure, not their exact numbers.
 - Sprites are the Black/White sprites from the [PokeAPI sprites](https://github.com/PokeAPI/sprites) repository, loaded through jsDelivr. Without network access, a type-colored card with the species initial stands in for each one.
